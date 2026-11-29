@@ -53,6 +53,10 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Re-fetch cart when authentication status changes
   useEffect(() => {
+    if (!isAuthenticated) {
+      setConflictData(null);
+      queryClient.removeQueries({ queryKey: ['cart'] });
+    }
     queryClient.invalidateQueries({ queryKey: ['cart'] });
   }, [isAuthenticated]);
 
@@ -89,6 +93,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
             console.warn('Check cart conflict error:', e);
           }
         }
+      } else {
+        setConflictData(null);
       }
     };
     checkConflict();

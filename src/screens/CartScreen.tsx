@@ -473,7 +473,7 @@ export const CartScreen = ({ navigation }: any) => {
         refreshControl={<RefreshControl refreshing={isLoading} onRefresh={refreshCart} />}
       >
         {/* 🌟 EMBEDDED SMART CONFLICT RESOLUTION (Dual-Session Comparison - No Popups!) */}
-        {conflictData && (
+        {isAuthenticated && conflictData && (
           <View style={[styles.conflictCard, { backgroundColor: colors.card, borderColor: 'rgba(249, 115, 22, 0.45)' }]}>
             {/* Header */}
             <View style={styles.conflictCardHeader}>

@@ -35,6 +35,9 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   // Re-fetch wishlist when authentication status changes
   useEffect(() => {
+    if (!isAuthenticated) {
+      queryClient.removeQueries({ queryKey: ['wishlist'] });
+    }
     queryClient.invalidateQueries({ queryKey: ['wishlist'] });
   }, [isAuthenticated]);
 
