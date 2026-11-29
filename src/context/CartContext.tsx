@@ -213,14 +213,6 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }}
     >
       {children}
-      {conflictData && (
-        <CartMergeModal
-          visible={Boolean(conflictData)}
-          guestCart={conflictData.guestCart}
-          userCart={conflictData.userCart}
-          onResolve={resolveConflict}
-        />
-      )}
     </CartContext.Provider>
   );
 };

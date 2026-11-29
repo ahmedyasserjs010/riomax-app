@@ -285,6 +285,25 @@ export const CartScreen = ({ navigation }: any) => {
   const vat = vatConfig.enabled ? (subtotal * vatConfig.percentage) / 100 : 0;
   const total = subtotal + vat;
 
+  // Conflict comparison data (Dual-session: Guest Cart vs Registered User Cart)
+  const conflictGuestItems = conflictData?.guestCart?.items?.filter((item: any) => item.Products) || [];
+  const conflictUserItems = conflictData?.userCart?.items?.filter((item: any) => item.Products) || [];
+
+  const conflictGuestTotal = conflictGuestItems.reduce((sum: number, item: any) => {
+    const p = item.Products;
+    const price = getProductPrice(p);
+    return sum + price * (item.quantity || 1);
+  }, 0);
+
+  const conflictUserTotal = conflictUserItems.reduce((sum: number, item: any) => {
+    const p = item.Products;
+    const price = getProductPrice(p);
+    return sum + price * (item.quantity || 1);
+  }, 0);
+
+  const conflictCombinedTotal = conflictGuestTotal + conflictUserTotal;
+  const conflictCombinedCount = conflictGuestItems.length + conflictUserItems.length;
+
   const handleUpdateQuantity = async (productId: string, newQty: number) => {
     try {
       await updateCartQuantity(productId, newQty);
@@ -453,64 +472,200 @@ export const CartScreen = ({ navigation }: any) => {
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={isLoading} onRefresh={refreshCart} />}
       >
-        {/* 🌟 CONFLICT BANNER IF GUEST & USER CARTS COEXIST */}
+        {/* 🌟 EMBEDDED SMART CONFLICT RESOLUTION (Dual-Session Comparison - No Popups!) */}
         {conflictData && (
-          <View style={[styles.conflictBanner, { backgroundColor: colors.card, borderColor: Colors.primary }]}>
-            <View style={styles.conflictHeader}>
-              <Ionicons name="sparkles" size={20} color={Colors.primary} />
-              <Text style={[styles.conflictTitle, { color: colors.text }]}>
-                تم العثور على سلتين: سلة الزائر وسلة حسابك!
+          <View style={[styles.conflictCard, { backgroundColor: colors.card, borderColor: 'rgba(249, 115, 22, 0.45)' }]}>
+            {/* Header */}
+            <View style={styles.conflictCardHeader}>
+              <View style={styles.conflictIconBadge}>
+                <Ionicons name="swap-horizontal" size={24} color={Colors.primary} />
+              </View>
+              <Text style={[styles.conflictMainTitle, { color: colors.text }]}>
+                تم العثور على منتجات سابقة في حسابك!
+              </Text>
+              <Text style={[styles.conflictMainSub, { color: colors.textMuted }]}>
+                لديك منتجات أضفتها كزائر في الجلسة الحالية، ومنتجات أخرى محفوظة مسبقاً في حسابك المسجل. اختر مسار متابعة الشراء الذي يناسبك (
+                <Text style={{ color: Colors.primary, fontWeight: 'bold' }}>لن يتم حذف أي منتج؛ بل يُحفظ الآخر في حسابك بأمان</Text>):
               </Text>
             </View>
-            <Text style={[styles.conflictSubtext, { color: colors.textMuted }]}>
-              اختر مسار المتابعة للشراء الآن. لن يتم حذف أي منتج؛ بل يُحفظ الآخر في حسابك بأمان.
-            </Text>
 
-            <View style={styles.conflictActionsRow}>
-              {/* Option 1: Merge All */}
+            {/* Comparison Box 1: Guest Cart */}
+            <View style={[styles.conflictBox, { backgroundColor: colors.background, borderColor: 'rgba(249, 115, 22, 0.3)' }]}>
+              <View style={styles.conflictBoxHeader}>
+                <View style={styles.conflictBoxTitleRow}>
+                  <Ionicons name="cart-outline" size={18} color={Colors.primary} />
+                  <Text style={[styles.conflictBoxTitle, { color: colors.text }]}>سلة الجلسة الحالية (الزائر)</Text>
+                </View>
+                <View style={[styles.conflictBadge, { backgroundColor: 'rgba(249, 115, 22, 0.15)' }]}>
+                  <Text style={[styles.conflictBadgeText, { color: Colors.primary }]}>{conflictGuestItems.length} منتج</Text>
+                </View>
+              </View>
+
+              <ScrollView style={styles.conflictItemList} nestedScrollEnabled={true}>
+                {conflictGuestItems.map((item: any, idx: number) => {
+                  const p = item.Products;
+                  const price = getProductPrice(p);
+                  const imgUrl = getProductImage(p);
+                  return (
+                    <View key={item._id || item.id || idx} style={[styles.conflictItemRow, { borderBottomColor: colors.border }]}>
+                      <Image
+                        source={imgUrl ? { uri: imgUrl } : placeholderImage}
+                        style={styles.conflictThumb}
+                        contentFit="cover"
+                      />
+                      <View style={styles.conflictItemInfo}>
+                        <Text style={[styles.conflictItemName, { color: colors.text }]} numberOfLines={1}>
+                          {p?.name}
+                        </Text>
+                        <View style={styles.conflictItemMeta}>
+                          <Text style={[styles.conflictItemQty, { color: colors.textMuted }]}>
+                            الكمية: {item.quantity}
+                          </Text>
+                          <Text style={[styles.conflictItemPrice, { color: Colors.primary }]}>
+                            {(price * item.quantity).toLocaleString()} ج.م
+                          </Text>
+                        </View>
+                      </View>
+                    </View>
+                  );
+                })}
+              </ScrollView>
+
+              <View style={[styles.conflictBoxFooter, { borderTopColor: colors.border }]}>
+                <Text style={[styles.conflictBoxFooterLabel, { color: colors.textMuted }]}>إجمالي هذا القسم:</Text>
+                <Text style={[styles.conflictBoxFooterVal, { color: Colors.primary }]}>
+                  {conflictGuestTotal.toLocaleString()} ج.م
+                </Text>
+              </View>
+            </View>
+
+            {/* Comparison Box 2: User Cart */}
+            <View style={[styles.conflictBox, { backgroundColor: colors.background, borderColor: 'rgba(37, 99, 235, 0.3)', marginTop: 12 }]}>
+              <View style={styles.conflictBoxHeader}>
+                <View style={styles.conflictBoxTitleRow}>
+                  <Ionicons name="person-outline" size={18} color="#2563eb" />
+                  <Text style={[styles.conflictBoxTitle, { color: colors.text }]}>سلة حسابك المسجل</Text>
+                </View>
+                <View style={[styles.conflictBadge, { backgroundColor: 'rgba(37, 99, 235, 0.15)' }]}>
+                  <Text style={[styles.conflictBadgeText, { color: '#2563eb' }]}>{conflictUserItems.length} منتج</Text>
+                </View>
+              </View>
+
+              <ScrollView style={styles.conflictItemList} nestedScrollEnabled={true}>
+                {conflictUserItems.map((item: any, idx: number) => {
+                  const p = item.Products;
+                  const price = getProductPrice(p);
+                  const imgUrl = getProductImage(p);
+                  return (
+                    <View key={item._id || item.id || idx} style={[styles.conflictItemRow, { borderBottomColor: colors.border }]}>
+                      <Image
+                        source={imgUrl ? { uri: imgUrl } : placeholderImage}
+                        style={styles.conflictThumb}
+                        contentFit="cover"
+                      />
+                      <View style={styles.conflictItemInfo}>
+                        <Text style={[styles.conflictItemName, { color: colors.text }]} numberOfLines={1}>
+                          {p?.name}
+                        </Text>
+                        <View style={styles.conflictItemMeta}>
+                          <Text style={[styles.conflictItemQty, { color: colors.textMuted }]}>
+                            الكمية: {item.quantity}
+                          </Text>
+                          <Text style={[styles.conflictItemPrice, { color: '#2563eb' }]}>
+                            {(price * item.quantity).toLocaleString()} ج.م
+                          </Text>
+                        </View>
+                      </View>
+                    </View>
+                  );
+                })}
+              </ScrollView>
+
+              <View style={[styles.conflictBoxFooter, { borderTopColor: colors.border }]}>
+                <Text style={[styles.conflictBoxFooterLabel, { color: colors.textMuted }]}>إجمالي هذا القسم:</Text>
+                <Text style={[styles.conflictBoxFooterVal, { color: '#2563eb' }]}>
+                  {conflictUserTotal.toLocaleString()} ج.م
+                </Text>
+              </View>
+            </View>
+
+            {/* 3 Decision Action Buttons */}
+            <View style={styles.conflictButtonsContainer}>
+              {/* Option 1: Merge All (Recommended) */}
               <TouchableOpacity
-                style={[styles.conflictBtnPrimary, { backgroundColor: Colors.primary }]}
+                style={[styles.conflictMergeBtn, { backgroundColor: Colors.primary }]}
                 onPress={() => handleResolveConflict('merge')}
                 disabled={resolvingAction !== null}
+                activeOpacity={0.8}
               >
-                {resolvingAction === 'merge' ? (
-                  <ActivityIndicator size="small" color="#fff" />
-                ) : (
-                  <>
-                    <Ionicons name="layers-outline" size={16} color="#fff" style={{ marginLeft: 4 }} />
-                    <Text style={styles.conflictBtnPrimaryText}>دمج السلتين (شراء الكل)</Text>
-                  </>
-                )}
+                <View style={styles.conflictBtnRow}>
+                  <View style={styles.conflictBtnLeft}>
+                    <View style={styles.conflictBtnIconBg}>
+                      {resolvingAction === 'merge' ? (
+                        <ActivityIndicator size="small" color="#fff" />
+                      ) : (
+                        <Ionicons name="layers" size={20} color="#fff" />
+                      )}
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <Text style={styles.conflictMergeBtnTitle}>دمج السلتين معاً ومتابعة الشراء</Text>
+                        <View style={styles.conflictRecommendBadge}>
+                          <Text style={styles.conflictRecommendText}>موصى به ⭐</Text>
+                        </View>
+                      </View>
+                      <Text style={styles.conflictMergeBtnSub}>
+                        إتمام الشراء بكافة المنتجات ({conflictCombinedCount} منتجات - {conflictCombinedTotal.toLocaleString()} ج.م)
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={styles.conflictBtnPill}>
+                    <Ionicons name="cart" size={13} color={Colors.primary} />
+                    <Text style={styles.conflictBtnPillText}>شراء الكل</Text>
+                  </View>
+                </View>
               </TouchableOpacity>
 
-              {/* Option 2: Keep Guest */}
+              {/* Option 2: Keep Guest Only */}
               <TouchableOpacity
-                style={[styles.conflictBtnSecondary, { borderColor: Colors.primary }]}
+                style={[styles.conflictChoiceBtn, { borderColor: 'rgba(249, 115, 22, 0.4)', backgroundColor: 'rgba(249, 115, 22, 0.05)' }]}
                 onPress={() => handleResolveConflict('keep_guest')}
                 disabled={resolvingAction !== null}
+                activeOpacity={0.8}
               >
-                {resolvingAction === 'keep_guest' ? (
-                  <ActivityIndicator size="small" color={Colors.primary} />
-                ) : (
-                  <Text style={[styles.conflictBtnSecondaryText, { color: Colors.primary }]}>
-                    متابعة بسلة الزائر
+                <View style={{ flex: 1, paddingRight: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Ionicons name="cart-outline" size={16} color={Colors.primary} />
+                    <Text style={[styles.conflictChoiceTitle, { color: colors.text }]}>متابعة الشراء بسلة الزائر فقط</Text>
+                  </View>
+                  <Text style={[styles.conflictChoiceSub, { color: colors.textMuted }]}>
+                    شراء منتجات الزائر الآن ({conflictGuestItems.length} منتج)، مع حفظ سلة الحساب لطلب لاحق دون حذف!
                   </Text>
-                )}
+                </View>
+                <Text style={[styles.conflictChoiceArrow, { color: Colors.primary }]}>
+                  {resolvingAction === 'keep_guest' ? 'جاري التحميل...' : 'متابعة ←'}
+                </Text>
               </TouchableOpacity>
 
-              {/* Option 3: Keep User */}
+              {/* Option 3: Keep User Only */}
               <TouchableOpacity
-                style={[styles.conflictBtnSecondary, { borderColor: '#2563eb' }]}
+                style={[styles.conflictChoiceBtn, { borderColor: 'rgba(37, 99, 235, 0.4)', backgroundColor: 'rgba(37, 99, 235, 0.05)' }]}
                 onPress={() => handleResolveConflict('keep_user')}
                 disabled={resolvingAction !== null}
+                activeOpacity={0.8}
               >
-                {resolvingAction === 'keep_user' ? (
-                  <ActivityIndicator size="small" color="#2563eb" />
-                ) : (
-                  <Text style={[styles.conflictBtnSecondaryText, { color: '#2563eb' }]}>
-                    متابعة بسلة الحساب
+                <View style={{ flex: 1, paddingRight: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Ionicons name="person-outline" size={16} color="#2563eb" />
+                    <Text style={[styles.conflictChoiceTitle, { color: colors.text }]}>متابعة الشراء بسلة الحساب فقط</Text>
+                  </View>
+                  <Text style={[styles.conflictChoiceSub, { color: colors.textMuted }]}>
+                    شراء منتجات الحساب الآن ({conflictUserItems.length} منتج)، مع حفظ سلة الزائر لطلب لاحق دون حذف!
                   </Text>
-                )}
+                </View>
+                <Text style={[styles.conflictChoiceArrow, { color: '#2563eb' }]}>
+                  {resolvingAction === 'keep_user' ? 'جاري التحميل...' : 'متابعة ←'}
+                </Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -682,32 +837,213 @@ const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   scrollContent: { padding: 16, paddingBottom: 260 },
   
-  // Conflict Banner
-  conflictBanner: {
-    padding: 14,
-    borderRadius: 16,
+  // Conflict Card (Embedded Dual-Session Management)
+  conflictCard: {
+    padding: 16,
+    borderRadius: 20,
     borderWidth: 1.5,
     marginBottom: 20,
   },
-  conflictHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
-  conflictTitle: { fontSize: 15, fontWeight: 'bold' },
-  conflictSubtext: { fontSize: 12, lineHeight: 18, marginBottom: 12 },
-  conflictActionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  conflictBtnPrimary: {
+  conflictCardHeader: {
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  conflictIconBadge: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: 'rgba(249, 115, 22, 0.12)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  conflictMainTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    textAlign: 'center',
+    marginBottom: 6,
+  },
+  conflictMainSub: {
+    fontSize: 12,
+    lineHeight: 18,
+    textAlign: 'center',
+    paddingHorizontal: 4,
+  },
+  conflictBox: {
+    borderRadius: 16,
+    borderWidth: 1.2,
+    padding: 12,
+  },
+  conflictBoxHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+    paddingBottom: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(150, 150, 150, 0.15)',
+  },
+  conflictBoxTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
+    gap: 6,
   },
-  conflictBtnPrimaryText: { color: '#fff', fontSize: 12, fontWeight: 'bold' },
-  conflictBtnSecondary: {
-    paddingHorizontal: 10,
+  conflictBoxTitle: {
+    fontSize: 13,
+    fontWeight: 'bold',
+  },
+  conflictBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 12,
+  },
+  conflictBadgeText: {
+    fontSize: 11,
+    fontWeight: 'bold',
+  },
+  conflictItemList: {
+    maxHeight: 160,
+  },
+  conflictItemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingVertical: 7,
-    borderRadius: 10,
-    borderWidth: 1,
+    borderBottomWidth: 1,
   },
-  conflictBtnSecondaryText: { fontSize: 12, fontWeight: '600' },
+  conflictThumb: {
+    width: 42,
+    height: 42,
+    borderRadius: 8,
+    backgroundColor: 'rgba(150, 150, 150, 0.1)',
+  },
+  conflictItemInfo: {
+    flex: 1,
+    marginLeft: 10,
+    justifyContent: 'center',
+  },
+  conflictItemName: {
+    fontSize: 12,
+    fontWeight: '600',
+    textAlign: 'left',
+  },
+  conflictItemMeta: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 3,
+  },
+  conflictItemQty: {
+    fontSize: 11,
+  },
+  conflictItemPrice: {
+    fontSize: 12,
+    fontWeight: 'bold',
+  },
+  conflictBoxFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+  },
+  conflictBoxFooterLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  conflictBoxFooterVal: {
+    fontSize: 12,
+    fontWeight: 'bold',
+  },
+  conflictButtonsContainer: {
+    marginTop: 14,
+    gap: 8,
+  },
+  conflictMergeBtn: {
+    borderRadius: 14,
+    padding: 12,
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+  },
+  conflictBtnRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  conflictBtnLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+  },
+  conflictBtnIconBg: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.25)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  conflictMergeBtnTitle: {
+    color: '#fff',
+    fontSize: 12.5,
+    fontWeight: 'bold',
+  },
+  conflictRecommendBadge: {
+    backgroundColor: 'rgba(255, 255, 255, 0.3)',
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 10,
+  },
+  conflictRecommendText: {
+    color: '#fff',
+    fontSize: 10,
+    fontWeight: 'bold',
+  },
+  conflictMergeBtnSub: {
+    color: 'rgba(255, 255, 255, 0.9)',
+    fontSize: 10.5,
+    marginTop: 2,
+  },
+  conflictBtnPill: {
+    backgroundColor: '#fff',
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginLeft: 6,
+  },
+  conflictBtnPillText: {
+    color: Colors.primary,
+    fontSize: 10.5,
+    fontWeight: 'bold',
+  },
+  conflictChoiceBtn: {
+    borderRadius: 12,
+    borderWidth: 1.2,
+    padding: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  conflictChoiceTitle: {
+    fontSize: 12,
+    fontWeight: 'bold',
+  },
+  conflictChoiceSub: {
+    fontSize: 10,
+    marginTop: 2,
+    lineHeight: 14,
+  },
+  conflictChoiceArrow: {
+    fontSize: 11,
+    fontWeight: 'bold',
+  },
 
   // Section Headers
   sectionHeaderRow: {
