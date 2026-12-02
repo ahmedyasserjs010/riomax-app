@@ -1,14 +1,56 @@
 name: EAS CI/CD
 
 on:
+  # Run only a fast, free TypeScript check on normal pushes to master
+  # so development commits NEVER burn EAS Build credits or macOS minutes.
   push:
     branches:
       - master
+    # Trigger full build & release only when pushing a version tag like v1.0.2
+    tags:
+      - 'v*'
+
+  # Manual release trigger from GitHub Actions UI
   workflow_dispatch:
+    inputs:
+      platform:
+        description: 'Target platform(s) to build'
+        required: true
+        default: 'both'
+        type: choice
+        options:
+          - both
+          - android
+          - ios
+      android_build_mode:
+        description: 'Android build mode (local = free on GitHub Ubuntu, cloud = EAS credits)'
+        required: true
+        default: 'local'
+        type: choice
+        options:
+          - local
+          - cloud
+      ios_build_mode:
+        description: 'iOS build mode (local = 0 EAS credits on macOS runner, cloud = EAS credits)'
+        required: true
+        default: 'local'
+        type: choice
+        options:
+          - local
+          - cloud
+      submit:
+        description: 'Submit built binary to Google Play / App Store Connect'
+        required: true
+        default: true
+        type: boolean
+
+concurrency:
+  group: eas-ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
-  build_android:
-    name: Build & Submit Android
+  typecheck:
+    name: TypeScript Pre-Check
     runs-on: ubuntu-latest
 
     steps:
@@ -24,6 +66,41 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Run TypeScript check
+        run: npm run typecheck
+
+  build_android:
+    name: Build & Submit Android
+    needs: typecheck
+    if: |
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+      (github.event_name == 'workflow_dispatch' && (inputs.platform == 'both' || inputs.platform == 'android'))
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Java 17 (for local Android Gradle build)
+        if: (inputs.android_build_mode || 'local') == 'local'
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK (for local Android build)
+        if: (inputs.android_build_mode || 'local') == 'local'
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm ci
+
       - name: Install EAS CLI
         run: npm install -g eas-cli@latest
 
@@ -32,19 +109,51 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: eas whoami
 
-      - name: Build Android
+      - name: Build Android (Local on Ubuntu - 0 EAS Credits)
+        if: (inputs.android_build_mode || 'local') == 'local'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          mkdir -p build-artifacts
+          eas build --platform android --profile production --local --non-interactive --output ./build-artifacts/riomax-android.aab
+
+      - name: Upload Android Artifact Backup
+        if: (inputs.android_build_mode || 'local') == 'local'
+        uses: actions/upload-artifact@v4
+        with:
+          name: riomax-android-aab
+          path: ./build-artifacts/riomax-android.aab
+          retention-days: 14
+
+      - name: Submit Android Local Build to Google Play
+        if: |
+          ((inputs.android_build_mode || 'local') == 'local') &&
+          (github.event_name == 'push' || inputs.submit == true || github.event.inputs.submit == 'true')
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: eas submit --platform android --profile production --path ./build-artifacts/riomax-android.aab --non-interactive --no-wait
+
+      - name: Build Android (EAS Cloud)
+        if: inputs.android_build_mode == 'cloud'
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: eas build --platform android --profile production --non-interactive --wait
 
-      - name: Submit Android to Google Play
+      - name: Submit Android Cloud Build to Google Play
+        if: |
+          inputs.android_build_mode == 'cloud' &&
+          (github.event_name == 'push' || inputs.submit == true || github.event.inputs.submit == 'true')
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: eas submit --platform android --profile production --latest --non-interactive --no-wait
 
   build_ios:
     name: Build & Submit iOS
-    runs-on: ubuntu-latest
+    needs: typecheck
+    if: |
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+      (github.event_name == 'workflow_dispatch' && (inputs.platform == 'both' || inputs.platform == 'ios'))
+    runs-on: ${{ inputs.ios_build_mode == 'cloud' && 'ubuntu-latest' || 'macos-15' }}
 
     steps:
       - name: Checkout code
@@ -62,17 +171,63 @@ jobs:
       - name: Install EAS CLI
         run: npm install -g eas-cli@latest
 
+      - name: Ensure Fastlane is available (for local iOS build)
+        if: (inputs.ios_build_mode || 'local') == 'local'
+        run: |
+          if ! command -v fastlane >/dev/null 2>&1; then
+            brew install fastlane
+          fi
+          xcodebuild -version
+          pod --version
+          fastlane --version
+
       - name: Expo Login
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: eas whoami
 
-      - name: Build iOS
+      - name: Build iOS (Local on macOS - 0 EAS Credits)
+        if: (inputs.ios_build_mode || 'local') == 'local'
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EXPO_APPLE_TEAM_ID: "675NCSL443"
+          EXPO_APPLE_TEAM_TYPE: "INDIVIDUAL"
+        run: |
+          mkdir -p build-artifacts
+          eas build --platform ios --profile production --local --non-interactive --output ./build-artifacts/riomax-ios.ipa
+
+      - name: Upload iOS Artifact Backup
+        if: (inputs.ios_build_mode || 'local') == 'local'
+        uses: actions/upload-artifact@v4
+        with:
+          name: riomax-ios-ipa
+          path: ./build-artifacts/riomax-ios.ipa
+          retention-days: 14
+
+      - name: Submit iOS Local Build to App Store Connect
+        if: |
+          ((inputs.ios_build_mode || 'local') == 'local') &&
+          (github.event_name == 'push' || inputs.submit == true || github.event.inputs.submit == 'true')
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EXPO_APPLE_TEAM_ID: "675NCSL443"
+          EXPO_APPLE_TEAM_TYPE: "INDIVIDUAL"
+        run: eas submit --platform ios --profile production --path ./build-artifacts/riomax-ios.ipa --non-interactive --no-wait
+
+      - name: Build iOS (EAS Cloud)
+        if: inputs.ios_build_mode == 'cloud'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EXPO_APPLE_TEAM_ID: "675NCSL443"
+          EXPO_APPLE_TEAM_TYPE: "INDIVIDUAL"
         run: eas build --platform ios --profile production --non-interactive --wait
 
-      - name: Submit iOS to App Store Connect
+      - name: Submit iOS Cloud Build to App Store Connect
+        if: |
+          inputs.ios_build_mode == 'cloud' &&
+          (github.event_name == 'push' || inputs.submit == true || github.event.inputs.submit == 'true')
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EXPO_APPLE_TEAM_ID: "675NCSL443"
+          EXPO_APPLE_TEAM_TYPE: "INDIVIDUAL"
         run: eas submit --platform ios --profile production --latest --non-interactive --no-wait

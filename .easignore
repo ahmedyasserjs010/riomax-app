@@ -1,0 +1,42 @@
+# EAS Build & Archive Ignore Rules
+# Cuts archive size by excluding local assets backups, screenshots, and generated artifacts.
+
+# Dependencies & caches
+node_modules/
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+.kotlin/
+.metro-health-check*
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+.DS_Store
+*.tsbuildinfo
+
+# Local env & secrets
+.env*.local
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+
+# Generated native folders (re-generated cleanly via expo prebuild)
+/ios
+/android
+
+# Non-build repository files
+app-store-screenshots/
+assets_backup/
+scratch/
+build-artifacts/
+*.aab
+*.ipa
+*.apk
+.vscode/
+.github/
+README.md
+scripts/capture-ipad-screenshots.sh

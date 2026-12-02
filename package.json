@@ -10,7 +10,12 @@
     "postinstall": "patch-package",
     "screenshot:ipad": "./scripts/capture-ipad-screenshots.sh",
     "typecheck": "tsc --noEmit",
-    "prebuild:check": "npm run typecheck"
+    "prebuild:check": "npm run typecheck",
+    "build:local:android": "eas build --platform android --profile production --local --output ./build-artifacts/riomax-android.aab",
+    "build:local:ios": "EXPO_APPLE_TEAM_ID=675NCSL443 EXPO_APPLE_TEAM_TYPE=INDIVIDUAL eas build --platform ios --profile production --local --output ./build-artifacts/riomax-ios.ipa",
+    "submit:local:android": "eas submit --platform android --profile production --path ./build-artifacts/riomax-android.aab",
+    "submit:local:ios": "EXPO_APPLE_TEAM_ID=675NCSL443 EXPO_APPLE_TEAM_TYPE=INDIVIDUAL eas submit --platform ios --profile production --path ./build-artifacts/riomax-ios.ipa",
+    "release:local": "./scripts/release-local.sh"
   },
   "dependencies": {
     "@expo/metro-runtime": "~55.0.6",
