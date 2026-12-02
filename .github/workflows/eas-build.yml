@@ -89,9 +89,16 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Android SDK (for local Android build)
+      - name: Setup Android SDK Licenses (using preinstalled SDK on Ubuntu)
         if: (inputs.android_build_mode || 'local') == 'local'
-        uses: android-actions/setup-android@v3
+        run: |
+          SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+          SDKMANAGER="$(find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1)"
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          fi
 
       - name: Install dependencies
         run: npm ci
@@ -148,7 +155,7 @@ jobs:
     if: |
       github.event_name == 'push' ||
       (github.event_name == 'workflow_dispatch' && (inputs.platform == 'both' || inputs.platform == 'ios'))
-    runs-on: ${{ inputs.ios_build_mode == 'cloud' && 'ubuntu-latest' || 'macos-15' }}
+    runs-on: ${{ inputs.ios_build_mode == 'cloud' && 'ubuntu-latest' || 'macos-26' }}
 
     steps:
       - name: Checkout code
@@ -166,9 +173,15 @@ jobs:
       - name: Install EAS CLI
         run: npm install -g eas-cli@latest
 
-      - name: Ensure Fastlane is available (for local iOS build)
+      - name: Select Xcode 26+ & Ensure Fastlane (for local iOS build)
         if: (inputs.ios_build_mode || 'local') == 'local'
         run: |
+          echo "Available Xcode installations:"
+          ls -d /Applications/Xcode*.app || true
+          XCODE_26="$(ls -d /Applications/Xcode_26*.app /Applications/Xcode.app 2>/dev/null | head -n 1)"
+          if [ -n "$XCODE_26" ]; then
+            sudo xcode-select -s "$XCODE_26/Contents/Developer"
+          fi
           if ! command -v fastlane >/dev/null 2>&1; then
             HOMEBREW_NO_AUTO_UPDATE=1 brew install fastlane
           fi
