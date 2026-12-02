@@ -1,16 +1,11 @@
 name: EAS CI/CD
 
 on:
-  # Run only a fast, free TypeScript check on normal pushes to master
-  # so development commits NEVER burn EAS Build credits or macOS minutes.
   push:
     branches:
       - master
-    # Trigger full build & release only when pushing a version tag like v1.0.2
     tags:
       - 'v*'
-
-  # Manual release trigger from GitHub Actions UI
   workflow_dispatch:
     inputs:
       platform:
@@ -46,7 +41,7 @@ on:
 
 concurrency:
   group: eas-ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/') }}
+  cancel-in-progress: false
 
 jobs:
   typecheck:
@@ -73,7 +68,7 @@ jobs:
     name: Build & Submit Android
     needs: typecheck
     if: |
-      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+      github.event_name == 'push' ||
       (github.event_name == 'workflow_dispatch' && (inputs.platform == 'both' || inputs.platform == 'android'))
     runs-on: ubuntu-latest
 
@@ -114,15 +109,15 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
-          mkdir -p build-artifacts
-          eas build --platform android --profile production --local --non-interactive --output ./build-artifacts/riomax-android.aab
+          mkdir -p "${{ github.workspace }}/build-artifacts"
+          eas build --platform android --profile production --local --non-interactive --output "${{ github.workspace }}/build-artifacts/riomax-android.aab"
 
       - name: Upload Android Artifact Backup
         if: (inputs.android_build_mode || 'local') == 'local'
         uses: actions/upload-artifact@v4
         with:
           name: riomax-android-aab
-          path: ./build-artifacts/riomax-android.aab
+          path: ${{ github.workspace }}/build-artifacts/riomax-android.aab
           retention-days: 14
 
       - name: Submit Android Local Build to Google Play
@@ -131,7 +126,7 @@ jobs:
           (github.event_name == 'push' || inputs.submit == true || github.event.inputs.submit == 'true')
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: eas submit --platform android --profile production --path ./build-artifacts/riomax-android.aab --non-interactive --no-wait
+        run: eas submit --platform android --profile production --path "${{ github.workspace }}/build-artifacts/riomax-android.aab" --non-interactive --no-wait
 
       - name: Build Android (EAS Cloud)
         if: inputs.android_build_mode == 'cloud'
@@ -151,7 +146,7 @@ jobs:
     name: Build & Submit iOS
     needs: typecheck
     if: |
-      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+      github.event_name == 'push' ||
       (github.event_name == 'workflow_dispatch' && (inputs.platform == 'both' || inputs.platform == 'ios'))
     runs-on: ${{ inputs.ios_build_mode == 'cloud' && 'ubuntu-latest' || 'macos-15' }}
 
@@ -175,7 +170,7 @@ jobs:
         if: (inputs.ios_build_mode || 'local') == 'local'
         run: |
           if ! command -v fastlane >/dev/null 2>&1; then
-            brew install fastlane
+            HOMEBREW_NO_AUTO_UPDATE=1 brew install fastlane
           fi
           xcodebuild -version
           pod --version
@@ -193,15 +188,15 @@ jobs:
           EXPO_APPLE_TEAM_ID: "675NCSL443"
           EXPO_APPLE_TEAM_TYPE: "INDIVIDUAL"
         run: |
-          mkdir -p build-artifacts
-          eas build --platform ios --profile production --local --non-interactive --output ./build-artifacts/riomax-ios.ipa
+          mkdir -p "${{ github.workspace }}/build-artifacts"
+          eas build --platform ios --profile production --local --non-interactive --output "${{ github.workspace }}/build-artifacts/riomax-ios.ipa"
 
       - name: Upload iOS Artifact Backup
         if: (inputs.ios_build_mode || 'local') == 'local'
         uses: actions/upload-artifact@v4
         with:
           name: riomax-ios-ipa
-          path: ./build-artifacts/riomax-ios.ipa
+          path: ${{ github.workspace }}/build-artifacts/riomax-ios.ipa
           retention-days: 14
 
       - name: Submit iOS Local Build to App Store Connect
@@ -212,7 +207,7 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           EXPO_APPLE_TEAM_ID: "675NCSL443"
           EXPO_APPLE_TEAM_TYPE: "INDIVIDUAL"
-        run: eas submit --platform ios --profile production --path ./build-artifacts/riomax-ios.ipa --non-interactive --no-wait
+        run: eas submit --platform ios --profile production --path "${{ github.workspace }}/build-artifacts/riomax-ios.ipa" --non-interactive --no-wait
 
       - name: Build iOS (EAS Cloud)
         if: inputs.ios_build_mode == 'cloud'
