@@ -178,14 +178,19 @@ jobs:
         run: |
           echo "Available Xcode installations:"
           ls -d /Applications/Xcode*.app || true
-          XCODE_26="$(ls -d /Applications/Xcode_26*.app /Applications/Xcode.app 2>/dev/null | head -n 1)"
+          XCODE_26="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1)"
+          if [ -z "$XCODE_26" ] && [ -d "/Applications/Xcode.app" ]; then
+            XCODE_26="/Applications/Xcode.app"
+          fi
           if [ -n "$XCODE_26" ]; then
+            echo "Selecting newest Xcode: $XCODE_26"
             sudo xcode-select -s "$XCODE_26/Contents/Developer"
           fi
           if ! command -v fastlane >/dev/null 2>&1; then
             HOMEBREW_NO_AUTO_UPDATE=1 brew install fastlane
           fi
           xcodebuild -version
+          xcrun simctl list runtimes || true
           pod --version
           fastlane --version
 
