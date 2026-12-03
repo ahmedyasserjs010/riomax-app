@@ -938,32 +938,18 @@ export const CheckoutScreen = ({ navigation }: any) => {
                 <TouchableOpacity 
                   style={[styles.resultBtn, { backgroundColor: Colors.primary }]}
                   onPress={() => {
-                    const targetOrder = currentOrderNumber;
-                    const targetPhone = formData.phone;
                     setPaymentResult(null);
                     if (!isAuthenticated) {
-                      navigation.navigate('TrackOrder', { orderNumber: targetOrder, phone: targetPhone });
+                      navigation.reset({ index: 0, routes: [{ name: 'MainTabs' }] });
                     } else {
                       finishCheckout();
                     }
                   }}
                 >
                   <Text style={styles.resultBtnText}>
-                    {!isAuthenticated ? 'تتبع طلبك الآن 🚚' : 'عرض الفواتير والطلبات 📑'}
+                    {!isAuthenticated ? 'الانتقال إلى الصفحة الرئيسية 🏠' : 'عرض الفواتير والطلبات 📑'}
                   </Text>
                 </TouchableOpacity>
-
-                {!isAuthenticated && (
-                  <TouchableOpacity 
-                    style={[styles.resultBtnSecondary, { borderColor: colors.border, marginTop: 8 }]}
-                    onPress={() => {
-                      setPaymentResult(null);
-                      navigation.reset({ index: 0, routes: [{ name: 'MainTabs' }] });
-                    }}
-                  >
-                    <Text style={[styles.resultBtnSecondaryText, { color: colors.text }]}>العودة للرئيسية والتسوق 🛍️</Text>
-                  </TouchableOpacity>
-                )}
               </>
             )}
 
@@ -1129,13 +1115,11 @@ export const CheckoutScreen = ({ navigation }: any) => {
             <TouchableOpacity 
               style={[styles.resultBtn, { backgroundColor: Colors.primary }]}
               onPress={() => {
-                const targetOrder = placedOrder?.orderNumber;
-                const targetPhone = placedOrder?.customerPhone;
                 setPlacedOrder(null);
-                navigation.navigate('TrackOrder', { orderNumber: targetOrder, phone: targetPhone });
+                navigation.reset({ index: 0, routes: [{ name: 'MainTabs' }] });
               }}
             >
-              <Text style={styles.resultBtnText}>تتبع طلبك الآن 🚚</Text>
+              <Text style={styles.resultBtnText}>الانتقال إلى الصفحة الرئيسية 🏠</Text>
             </TouchableOpacity>
 
             {!placedOrder?.isGuest && (
@@ -1149,16 +1133,6 @@ export const CheckoutScreen = ({ navigation }: any) => {
                 <Text style={[styles.resultBtnSecondaryText, { color: colors.text }]}>عرض الفواتير والطلبات 📑</Text>
               </TouchableOpacity>
             )}
-
-            <TouchableOpacity 
-              style={[styles.resultBtnSecondary, { borderColor: 'transparent', marginTop: 4 }]}
-              onPress={() => {
-                setPlacedOrder(null);
-                navigation.reset({ index: 0, routes: [{ name: 'MainTabs' }] });
-              }}
-            >
-              <Text style={[styles.resultBtnSecondaryText, { color: Colors.primary }]}>العودة للرئيسية والتسوق 🛍️</Text>
-            </TouchableOpacity>
           </View>
         </View>
       </Modal>
