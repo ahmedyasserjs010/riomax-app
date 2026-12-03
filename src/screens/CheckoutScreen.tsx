@@ -81,9 +81,11 @@ export const CheckoutScreen = ({ navigation }: any) => {
   // Terms
   const [acceptPolicy, setAcceptPolicy] = useState(false);
 
-  // 1. Fetch fresh profile from database on mount & load cached shipping details
+  // 1. Fetch fresh profile from database on mount (if logged in) & load cached shipping details
   React.useEffect(() => {
-    refreshProfile();
+    if (isAuthenticated) {
+      refreshProfile();
+    }
 
     const loadCachedShipping = async () => {
       try {
@@ -138,7 +140,10 @@ export const CheckoutScreen = ({ navigation }: any) => {
       console.warn('Failed to cache shipping info in local storage:', e);
     }
 
-    // Auto-save to user profile in backend database (matching website CheckoutClientPage.tsx)
+    // Auto-save to user profile in backend database (only when logged in)
+    if (!isAuthenticated) {
+      return;
+    }
     try {
       const updatePayload: any = {};
       if (currentData.name?.trim() && currentData.name.trim() !== fullProfile?.name) {
@@ -426,7 +431,12 @@ export const CheckoutScreen = ({ navigation }: any) => {
         isGuest: !isAuthenticated
       });
     } catch (err: any) {
-      showToast(err.message || 'فشل في إتمام الطلب', 'error');
+      const rawMessage = err?.response?.data?.message || err?.data?.message || err?.message || '';
+      const isTimeoutOrNetwork = /timeout|network error|failed to fetch|ECONNABORTED/i.test(rawMessage);
+      const errorMessage = isTimeoutOrNetwork
+        ? 'تعذر الاتصال بالسيرفر أو انتهت مهلة الطلب. يرجى المحاولة مرة أخرى.'
+        : (rawMessage || 'فشل في إتمام الطلب');
+      showToast(errorMessage, 'error');
     } finally {
       setLoading(false);
     }
