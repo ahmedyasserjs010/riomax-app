@@ -27,22 +27,29 @@ export const LoginScreen = ({ navigation }: any) => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googleHint, setGoogleHint] = useState('');
 
   const handleLogin = async () => {
-    if (!email || !password) {
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !password) {
       showToast('يرجى إدخال البريد الإلكتروني وكلمة المرور', 'info');
       return;
     }
+    setGoogleHint('');
     setLoading(true);
     try {
-      await login({ email, password });
+      await login({ email: trimmedEmail, password });
       showToast('أهلاً بك مجدداً في ريوماكس!', 'success');
       navigation.reset({
         index: 0,
         routes: [{ name: 'MainTabs' }],
       });
     } catch (err: any) {
-      showToast(err.message || 'فشل تسجيل الدخول، تأكد من البيانات', 'error');
+      const msg = err.data?.message || err.message || 'فشل تسجيل الدخول، تأكد من البيانات';
+      if (typeof msg === 'string' && msg.includes('Google')) {
+        setGoogleHint(msg);
+      }
+      showToast(msg, 'error');
     } finally {
       setLoading(false);
     }
@@ -116,14 +123,24 @@ export const LoginScreen = ({ navigation }: any) => {
             <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
           </View>
 
-          <GoogleAuthButton 
-            onLoginSuccess={() => {
-              navigation.reset({
-                index: 0,
-                routes: [{ name: 'MainTabs' }],
-              });
-            }} 
-          />
+          {googleHint ? (
+            <View style={styles.googleHintBox}>
+              <Ionicons name="information-circle-outline" size={20} color="#2563EB" />
+              <Text style={styles.googleHintText}>{googleHint}</Text>
+            </View>
+          ) : null}
+
+          <View style={googleHint ? styles.googleHighlightWrapper : undefined}>
+            <GoogleAuthButton 
+              onLoginSuccess={() => {
+                setGoogleHint('');
+                navigation.reset({
+                  index: 0,
+                  routes: [{ name: 'MainTabs' }],
+                });
+              }} 
+            />
+          </View>
 
           <View style={styles.registerRow}>
             <Text style={{ color: colors.textMuted }}>ليس لديك حساب؟ </Text>
@@ -174,4 +191,29 @@ const styles = StyleSheet.create({
   dividerText: { marginHorizontal: 10, fontSize: 14, fontWeight: '600' },
   registerRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 15 },
   registerLink: { color: Colors.primary, fontWeight: 'bold' },
+  googleHintBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(37, 99, 235, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(37, 99, 235, 0.4)',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 12,
+  },
+  googleHintText: {
+    flex: 1,
+    color: '#2563EB',
+    fontSize: 13,
+    fontWeight: '600',
+    textAlign: 'left',
+  },
+  googleHighlightWrapper: {
+    borderWidth: 2,
+    borderColor: '#3B82F6',
+    borderRadius: 14,
+    padding: 4,
+    backgroundColor: 'rgba(59, 130, 246, 0.08)',
+  },
 });
