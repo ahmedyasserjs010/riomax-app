@@ -60,7 +60,8 @@ export const ConfirmEmailScreen = ({ route, navigation }: any) => {
     setLoading(true);
     try {
       const guestId = await getGuestId();
-      const res: any = await apiClient.patch('/auth/confirm-email', { email, otp, guestId });
+      const body = guestId ? { email: email.trim(), otp: otp.trim(), guestId } : { email: email.trim(), otp: otp.trim() };
+      const res: any = await apiClient.patch('/auth/confirm-email', body);
 
       const creds = res?.data?.data?.newCredentials || res?.data?.newCredentials;
       if (creds?.accessToken && creds?.refreshToken) {

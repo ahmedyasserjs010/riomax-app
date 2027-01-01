@@ -92,7 +92,8 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const login = async (payload: LoginPayload) => {
     try {
       const guestId = await getGuestId();
-      const response = await apiClient.post('/auth/login', { ...payload, guestId }) as any;
+      const body = guestId ? { ...payload, guestId } : payload;
+      const response = await apiClient.post('/auth/login', body) as any;
       const { accessToken, refreshToken } = response.data.data.newCredentials;
       await saveAuthData(accessToken, refreshToken);
       if (!response.data?.data?.cartConflict) {
@@ -106,7 +107,8 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const googleLogin = async (credential: string) => {
     try {
       const guestId = await getGuestId();
-      const response = await apiClient.post('/auth/social-login-google', { token: credential, guestId }) as any;
+      const body = guestId ? { token: credential, guestId } : { token: credential };
+      const response = await apiClient.post('/auth/social-login-google', body) as any;
       const { accessToken, refreshToken } = response.data.data.newCredentials;
       await saveAuthData(accessToken, refreshToken);
       if (!response.data?.data?.cartConflict) {
